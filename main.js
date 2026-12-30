@@ -1,6 +1,7 @@
 /* 성분에진심 쇼핑몰 메인 (아임웹용)
-   - 메인 주소 뒤에 ?lifta=1 을 붙였을 때만 보입니다.
-   - 코드 위젯에 <div id="lifta-main"></div> 를 넣은 페이지에서는 그 자리에 항상 보입니다. */
+   - 메인 페이지에서 템플릿 칸 대신 이 화면을 보여 줍니다. 아래쪽 푸터는 아임웹 것을 그대로 씁니다.
+   - 주소 뒤에 ?lifta=0 을 붙이면 원래 템플릿 화면을 볼 수 있습니다.
+   - 문구, 가격, 구매 주소는 아임웹 Body 코드의 window.LIFTA 에서 바꿉니다. */
 (function () {
   'use strict';
 
@@ -58,6 +59,11 @@
     refundText: '개봉해서 드셨더라도 30일 이내라면 조건 없이 환불해 드립니다.'
   };
   /* ===== 수정 영역 끝 ===== */
+  // 아임웹 Body 코드에 적은 값이 있으면 그 값을 씁니다
+  var mine = window.LIFTA || {};
+  Object.keys(SET).forEach(function (k) {
+    if (typeof mine[k] === typeof SET[k] && mine[k].length) SET[k] = mine[k];
+  });
 
   var me = document.currentScript;
   var BASE = me && me.src ? me.src.replace(/[^\/]*$/, '') : 'https://cdn.jsdelivr.net/gh/liftaadm00-web/test@main/';
@@ -79,6 +85,7 @@ button,.buy{font:inherit;cursor:pointer;border:0}
 nav{display:flex;align-items:center;gap:24px;padding:12px max(5vw,20px);border-bottom:1px solid #e9e4dc}
 nav img{width:44px;height:44px}nav b{font-size:18px;margin-left:-12px;margin-right:auto;white-space:nowrap}
 nav button{background:none;min-height:44px;color:inherit;white-space:nowrap}nav button:hover{text-decoration:underline;text-underline-offset:5px}
+nav a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-decoration:none;white-space:nowrap}nav a:hover{text-decoration:underline;text-underline-offset:5px}
 .hero{padding:0;background:#f4ebe3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:stretch}
 .hero>div{padding:clamp(40px,6vw,96px) 32px clamp(40px,6vw,96px) max(5vw,20px,calc((100vw - 1200px)/2));align-self:center}
 .hero p{margin:20px 0 32px;max-width:28em}.hero img{height:100%;min-height:440px;max-height:680px;object-position:right center}
@@ -122,7 +129,7 @@ dl div{grid-template-columns:6.6em 1fr}.refund .buy{width:100%}}`;
     var ok = /^(https?:\/\/|\/)/.test(SET.buyUrl);
     var shots = [['box.jpg', '비포밀 상자와 스틱'], ['sticks.jpg', '비포밀 스틱 포장'], ['beads.jpg', '스틱과 단백질 알갱이'], ['palm.jpg', '손바닥 위의 3mm 알갱이']];
     return '<nav aria-label="쇼핑몰 메뉴">' + pic('logo.png', '', 'width="44" height="44"') + '<b>성분에진심</b>' +
-      '<button class="m" data-go="item">제품</button><button class="m" data-go="how">섭취 방법</button><button class="m" data-go="brand">브랜드</button><button class="m" data-go="rev">후기</button><button data-go="faq">자주 묻는 질문</button></nav>' +
+      '<button class="m" data-go="item">제품</button><button class="m" data-go="how">섭취 방법</button><button class="m" data-go="brand">브랜드</button><button class="m" data-go="rev">후기</button><button class="m" data-go="faq">자주 묻는 질문</button><a href="/shop_mypage">마이페이지</a><a href="/shop_cart">장바구니</a></nav>' +
       '<section class="hero"><div><h1>' + esc(SET.heroTitle) + '</h1><p>' + esc(SET.heroText) + '</p><button class="buy" data-go="item">제품 보기</button></div>' + pic('box.jpg', '식전단백질 비포밀 상자와 스틱 두 포', 'width="1080" height="826"') + '</section>' +
       '<section class="facts"><div class="in">' + rows(SET.facts, function (x) { return '<div><b>' + esc(x[0]) + '</b>' + esc(x[1]) + '</div>'; }) + '</div></section>' +
       '<section class="item"><div class="in two"><div>' + pic(shots[0][0], shots[0][1], 'class="big"') +
@@ -139,11 +146,11 @@ dl div{grid-template-columns:6.6em 1fr}.refund .buy{width:100%}}`;
   }
 
   function start() {
-    if (document.getElementById('lifta-root')) return;
     var slot = document.getElementById('lifta-main');
     var home = /^\/(index)?$/.test(location.pathname);
-    var preview = /[?&]lifta=1(&|$)/.test(location.search);
-    if (!slot && !(home && preview)) return;
+    if (!slot && (!home || /[?&]lifta=0(&|$)/.test(location.search))) return;
+    var old = document.getElementById('lifta-root');
+    if (old) old.remove();
 
     var font = document.createElement('link');
     font.rel = 'stylesheet'; font.href = FONT;
@@ -169,8 +176,14 @@ dl div{grid-template-columns:6.6em 1fr}.refund .buy{width:100%}}`;
     });
 
     if (slot) return void slot.appendChild(root);
-    var main = document.querySelector('main') || document.body;
-    main.insertBefore(root, main.firstChild);
+
+    // 템플릿의 머리글과 칸을 숨기고 푸터 위에 넣습니다
+    var head = document.getElementById('doz_header_wrap');
+    var hide = document.createElement('style');
+    hide.textContent = '#doz_header_wrap,#lifta-root~.section_wrap{display:none!important}';
+    document.head.appendChild(hide);
+    if (head) head.after(root);
+    else document.body.insertBefore(root, document.body.firstChild);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
